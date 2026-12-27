@@ -738,6 +738,15 @@ pub fn run() {
                 .disable_drag_drop_handler()
                 // Tautan eksternal dibuka di browser, bukan di dalam aplikasi.
                 .on_navigation(|url| {
+                    // Di Windows, Tauri menyajikan frontend dari
+                    // http://tauri.localhost — itu halaman aplikasi sendiri,
+                    // bukan tautan eksternal, jadi harus diizinkan.
+                    // (Tanpa pengecualian ini jendela tampil hitam kosong
+                    // dan halaman aplikasi malah dibuka di browser.)
+                    let host = url.host_str().unwrap_or("");
+                    if host == "tauri.localhost" || host == "asset.localhost" {
+                        return true;
+                    }
                     let scheme = url.scheme();
                     if scheme == "http" || scheme == "https" {
                         open_external(url.as_str());
