@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "security": {
+      "csp": null
+    },
+    "windows": [],
+    "withGlobalTauri": true
+  },
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "bundle": {
+    "active": true,
+    "fileAssociations": [
+      {
+        "description": "Dokumen PDF yang dibuka dengan KodioPDF",
+        "ext": [
+          "pdf"
+        ],
+        "mimeType": "application/pdf",
+        "name": "Dokumen PDF KodioPDF",
+        "role": "Viewer"
+      }
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "longDescription": "KodioPDF — membuka, menggabungkan, mengompres, mengatur halaman, menganotasi, mengonversi, OCR, formulir, dan melindungi PDF secara offline.",
+    "publisher": "Ochiel",
+    "shortDescription": "Aplikasi desktop PDF offline",
+    "targets": [
+      "nsis"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      },
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      }
+    }
+  },
+  "identifier": "id.my.kodio.pdf",
+  "productName": "KodioPDF",
+  "version": "0.2.0"
+}

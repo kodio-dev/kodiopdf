@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "description": "Izin minimal jendela utama KodioPDF. Dialog file dan akses disk hanya lewat perintah Rust sendiri, bukan dari frontend.",
+  "identifier": "default",
+  "permissions": [
+    "core:default"
+  ],
+  "windows": [
+    "main"
+  ]
+}

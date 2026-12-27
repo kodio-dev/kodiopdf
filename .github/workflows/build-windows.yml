@@ -1,0 +1,47 @@
+name: Build KodioPDF Windows
+
+# Workflow ini mengasumsikan isi folder kodiopdf-tauri berada di root repo.
+# Hasilnya artifact (bukan release): exe portable + installer NSIS.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, tauri-0.2.0]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Pasang Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Pasang Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Bangun exe portable (tanpa installer)
+        run: cargo tauri build --no-bundle
+
+      - name: Bangun installer NSIS
+        run: cargo tauri build --bundles nsis
+
+      - name: Unggah exe portable
+        uses: actions/upload-artifact@v4
+        with:
+          name: KodioPDF-portable-windows
+          path: src-tauri/target/release/KodioPDF.exe
+          if-no-files-found: error
+
+      - name: Unggah installer NSIS
+        uses: actions/upload-artifact@v4
+        with:
+          name: KodioPDF-installer-windows
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
