@@ -735,6 +735,25 @@ pub fn run() {
                 .initialization_script(BRIDGE_JS)
                 // Seret file dari Explorer harus sampai ke HTML5 drop di
                 // index.html, bukan ditangkap handler bawaan Tauri.
+                // window.open dari frontend (mis. cadangan cetak blob:)
+                // diizinkan untuk alamat internal; tautan web eksternal
+                // dibuka di browser dan tidak jadi jendela aplikasi.
+                .on_new_window(|url, _features| {
+                    let host = url.host_str().unwrap_or("");
+                    if host == "tauri.localhost" || host == "asset.localhost" {
+                        return tauri::webview::NewWindowResponse::Allow;
+                    }
+                    match url.scheme() {
+                        "blob" | "data" | "about" => {
+                            tauri::webview::NewWindowResponse::Allow
+                        }
+                        "http" | "https" => {
+                            open_external(url.as_str());
+                            tauri::webview::NewWindowResponse::Deny
+                        }
+                        _ => tauri::webview::NewWindowResponse::Deny,
+                    }
+                })
                 .disable_drag_drop_handler()
                 // Tautan eksternal dibuka di browser, bukan di dalam aplikasi.
                 .on_navigation(|url| {

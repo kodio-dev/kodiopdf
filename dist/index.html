@@ -84400,24 +84400,44 @@ els['save-open-tab'].addEventListener('click', () => {
   toast('Di tab baru tekan Ctrl+S untuk menyimpan dan memilih folder.');
 });
 
-/* Cetak: buka dokumen aktif di tab baru; pengguna mencetak dari viewer
-   browser (Ctrl+P di tab itu). Popup yang diblokir dilaporkan dengan jelas. */
+/* Cetak: muat dokumen aktif ke iframe tersembunyi lalu panggil dialog
+   cetak dari iframe itu. Cara lama (window.open tab baru) diblokir di
+   aplikasi desktop Tauri/WebView2 yang tidak punya tab/popup, jadi
+   iframe adalah jalur utama; tab baru hanya cadangan terakhir. */
 async function printDocument() {
   await flushAnnotationWrites();
   await flushFormWrites();
   if (!state.docBytes) return;
   const blob = new Blob([state.docBytes], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
-  const win = window.open(url, '_blank');
-  if (!win) {
-    URL.revokeObjectURL(url);
-    toast('Tab cetak diblokir browser. Izinkan popup untuk halaman ini, lalu klik Cetak lagi.');
-    setStatus('Cetak gagal: popup diblokir browser.');
-    return;
-  }
-  setTimeout(() => URL.revokeObjectURL(url), 120000);
-  setStatus('Dokumen dibuka di tab baru untuk dicetak. Tekan Ctrl+P di tab itu.');
-  toast('Dokumen dibuka di tab baru. Tekan Ctrl+P di tab itu untuk mencetak.');
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  frame.setAttribute('aria-hidden', 'true');
+  let printed = false;
+  const cleanup = () => {
+    setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 60000);
+  };
+  frame.onload = () => {
+    if (printed) return;
+    printed = true;
+    try {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+      setStatus('Dialog cetak dibuka.');
+    } catch (err) {
+      const win = window.open(url, '_blank');
+      if (win) {
+        setStatus('Dokumen dibuka di tab baru untuk dicetak. Tekan Ctrl+P di tab itu.');
+        toast('Dokumen dibuka di tab baru. Tekan Ctrl+P di tab itu untuk mencetak.');
+      } else {
+        toast('Cetak diblokir. Coba simpan PDF dulu, lalu cetak dari aplikasi PDF lain.');
+        setStatus('Cetak gagal: dialog cetak diblokir.');
+      }
+    }
+    cleanup();
+  };
+  frame.src = url;
+  document.body.appendChild(frame);
 }
 els['btn-print'].addEventListener('click', printDocument);
 
