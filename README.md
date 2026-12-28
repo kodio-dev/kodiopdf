@@ -1,9 +1,15 @@
-# KodioPDF 0.2.0 — versi Tauri (tahap 1)
+# KodioPDF 0.2.0 — versi Tauri (Rust)
 
-Ini bungkus desktop baru untuk KodioPDF, memakai **Tauri + Rust** menggantikan
-Electron. Tampilannya **sama persis** seperti yang sudah dipakai sekarang —
-yang diganti cuma bungkus dan mesin belakangnya, supaya ukurannya jauh lebih
-ringan dari paket Electron yang 158 MB.
+KodioPDF adalah aplikasi desktop PDF **100% offline** untuk Windows:
+membuka, menggabungkan, mengompres, mengatur halaman, menganotasi, OCR,
+formulir, dan melindungi PDF tanpa mengunggah dokumen ke server mana pun.
+
+Versi 0.2.0 memakai **Tauri + Rust** menggantikan Electron (0.1.0).
+Tampilannya sama, yang diganti bungkus dan mesin belakangnya, sehingga
+ukurannya turun dari paket Electron 158 MB menjadi exe portable ±14 MB
+dan installer ±10 MB.
+
+**Unduh:** halaman rilis GitHub repo ini, atau https://kodio.my.id/kodiopdf
 
 ## Cara kerjanya
 
@@ -25,8 +31,9 @@ ringan dari paket Electron yang 158 MB.
                  Windows + file PDF pengguna (100% offline)
 ```
 
-- `dist/index.html` adalah salinan persis dari versi Electron
-  (hash SHA-256-nya sama). Semua logika PDF tetap di situ.
+- `dist/index.html` adalah tampilan satu-file KodioPDF. Semua logika
+  PDF tetap di situ; versi 0.2.0 menyesuaikan jalur cetaknya untuk
+  WebView2 (dialog cetak mencetak halaman dokumen, termasuk Ctrl+P).
 - `src-tauri/bridge.js` disuntikkan Rust lewat `initialization_script`
   sebelum halaman jalan. Isinya membuat `window.kodioPdfNative` dengan
   bentuk yang sama persis seperti `preload.js` versi Electron, jadi
@@ -98,52 +105,22 @@ exe hasil paket.
 |---|---|---|
 | Mesin tampilan | Chromium dibawa aplikasi | WebView2 bawaan Windows |
 | Mesin belakang | Node.js | Rust (program native) |
-| Ukuran paket | ZIP 158 MB | exe portable diperkirakan belasan–20-an MB* |
+| Ukuran paket | ZIP 158 MB | exe portable ±14 MB, installer ±10 MB |
 | Tampilan & fitur | — | sama persis, file index.html yang sama |
 | Dialog file | dialog Windows via Electron | dialog Windows via plugin Tauri |
 | Open With | `reg.exe` | registry langsung (winreg) |
 
-\* Perkiraan: index.html 12 MB terkompresi di dalam exe ditambah program
-Rust-nya. Angka pastinya baru ketahuan setelah build Windows pertama.
 
-## Batasan dan yang belum teruji
+## Batasan
 
-Jujur saja, tahap 1 ini **belum pernah dijalankan di Windows**. Yang sudah
-diverifikasi dari Linux (27–28 Desember 2026):
-
-- `dist/index.html` identik byte-per-byte dengan aslinya
-  (SHA-256 `404318ab…f655f2c71` untuk keduanya).
-- `cargo check --target x86_64-pc-windows-msvc` lulus, profil debug
-  maupun release — seluruh kode Rust termasuk registry Windows,
-  dialog, dan single-instance lolos pemeriksaan tipe untuk target
-  Windows. (Perlu `llvm-rc` di PATH; di VM Linux ada di
-  `/usr/lib/llvm-23/bin`.)
-- `node test/bridge.test.js` lulus.
-- Konfigurasi JSON/TOML/YAML valid.
-
-Sisanya menunggu uji pertama di Windows, terutama:
-
-- **Jendela Cetak** (tombol Cetak membuka PDF hasil di jendela baru lewat
-  `blob:`). Di Electron ini ditangani khusus; di WebView2 perilakunya
-  belum diketahui. Kalau tidak jalan, perlu penanganan khusus di Rust.
-- **Unduhan blob** yang lolos dari jalur simpan native. Di Electron ada
-  dialog simpan cadangan; di Tauri belum ada padanannya.
-- Perbedaan WebView2 vs Brave/Chromium: drag-drop, kecepatan viewer,
-  OCR, dan cetak perlu dicoba satu-satu.
 - Exe portable mengandalkan WebView2 yang sudah ada di Windows
   (umumnya ada di Windows 10/11). Installer membawa bootstrapper-nya.
+- Aplikasi belum ditandatangani digital, jadi SmartScreen Windows bisa
+  menampilkan peringatan saat pertama dijalankan (More info → Run anyway).
 - CSP dimatikan (`"csp": null`) supaya index.html satu-file berperilaku
   persis seperti sebelumnya. Ini aman untuk aplikasi offline lokal,
   tapi bisa diketatkan di tahap berikutnya.
 - Izin frontend seminimal mungkin (`core:default`); dialog dan akses
   disk hanya lewat perintah Rust sendiri, bukan dari tampilan.
-
-## Uji jembatan JS
-
-```bash
-node test/bridge.test.js
-```
-
-Menguji `bridge.js` dengan mock `window.__TAURI__`: bentuk kontrak,
-transfer byte raw, file hilang di Dokumen Terakhir, dan antrean file
-dari argumen/instance kedua.
+- Teruji di Windows oleh pembuatnya (28 Desember 2026): tampilan,
+  Open with, simpan, drag-drop, batch, dan cetak termasuk Ctrl+P.
