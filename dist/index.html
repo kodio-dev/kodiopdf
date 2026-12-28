@@ -749,6 +749,16 @@ body.annot-tool-redact .redact-mark,body.annot-tool-select .redact-mark{pointer-
 .metadata-clean h2{margin:0 0 8px}
 .check-row{display:flex;align-items:flex-start;gap:9px;margin:10px 0;color:var(--ink);line-height:1.45}
 .check-row input{margin-top:3px;accent-color:var(--accent)}
+
+/* ===== Cetak: hanya area halaman dokumen yang tercetak ===== */
+#kodio-print-area{display:none}
+@media print{
+  @page{margin:0}
+  body>*{display:none !important}
+  #kodio-print-area{display:block !important}
+  #kodio-print-area img{display:block;width:100vw;height:100vh;object-fit:contain;page-break-after:always;break-after:page}
+  #kodio-print-area img:last-child{page-break-after:auto;break-after:auto}
+}
 </style>
 </head>
 <body>
@@ -84400,44 +84410,62 @@ els['save-open-tab'].addEventListener('click', () => {
   toast('Di tab baru tekan Ctrl+S untuk menyimpan dan memilih folder.');
 });
 
-/* Cetak: muat dokumen aktif ke iframe tersembunyi lalu panggil dialog
-   cetak dari iframe itu. Cara lama (window.open tab baru) diblokir di
-   aplikasi desktop Tauri/WebView2 yang tidak punya tab/popup, jadi
-   iframe adalah jalur utama; tab baru hanya cadangan terakhir. */
+/* Cetak: render tiap halaman jadi gambar resolusi cetak ke area khusus,
+   lalu dialog cetak mencetak area itu saja (CSS @media print menyembunyikan
+   seluruh tampilan aplikasi). Cara tab-baru diblokir Tauri/WebView2, dan
+   Ctrl+P bawaan WebView2 mencetak tampilan aplikasi, bukan dokumennya —
+   karena itu Ctrl+P juga diarahkan ke fungsi ini. */
+let printingDocument = false;
 async function printDocument() {
+  if (printingDocument) return;
   await flushAnnotationWrites();
   await flushFormWrites();
   if (!state.docBytes) return;
-  const blob = new Blob([state.docBytes], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const frame = document.createElement('iframe');
-  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
-  frame.setAttribute('aria-hidden', 'true');
-  let printed = false;
-  const cleanup = () => {
-    setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 60000);
-  };
-  frame.onload = () => {
-    if (printed) return;
-    printed = true;
-    try {
-      frame.contentWindow.focus();
-      frame.contentWindow.print();
-      setStatus('Dialog cetak dibuka.');
-    } catch (err) {
-      const win = window.open(url, '_blank');
-      if (win) {
-        setStatus('Dokumen dibuka di tab baru untuk dicetak. Tekan Ctrl+P di tab itu.');
-        toast('Dokumen dibuka di tab baru. Tekan Ctrl+P di tab itu untuk mencetak.');
-      } else {
-        toast('Cetak diblokir. Coba simpan PDF dulu, lalu cetak dari aplikasi PDF lain.');
-        setStatus('Cetak gagal: dialog cetak diblokir.');
-      }
+  printingDocument = true;
+  let area = null;
+  try {
+    setStatus('Menyiapkan dokumen untuk dicetak…');
+    const pdf = await pdfjsLib.getDocument({
+      data: state.docBytes.slice(),
+      password: state.docPassword || undefined,
+    }).promise;
+    area = document.createElement('div');
+    area.id = 'kodio-print-area';
+    document.body.appendChild(area);
+    for (let i = 1; i <= pdf.numPages; i++) {
+      setStatus('Menyiapkan cetak: halaman ' + i + ' dari ' + pdf.numPages + '…');
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const scale = Math.min(220 / 72, 3508 / Math.max(base.width, base.height));
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(viewport.width));
+      canvas.height = Math.max(1, Math.round(viewport.height));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const img = document.createElement('img');
+      img.alt = '';
+      img.src = canvas.toDataURL('image/jpeg', 0.92);
+      area.appendChild(img);
     }
-    cleanup();
-  };
-  frame.src = url;
-  document.body.appendChild(frame);
+    await pdf.destroy();
+    setStatus('Dialog cetak dibuka.');
+    const cleanup = () => {
+      if (area) { area.remove(); area = null; }
+      printingDocument = false;
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(cleanup, 120000);
+    window.print();
+  } catch (err) {
+    if (area) area.remove();
+    printingDocument = false;
+    toast('Cetak gagal disiapkan. Coba simpan PDF dulu, lalu cetak dari aplikasi PDF lain.');
+    setStatus('Cetak gagal: ' + (err && err.message ? err.message : err));
+  }
 }
 els['btn-print'].addEventListener('click', printDocument);
 
@@ -85338,6 +85366,11 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
     e.preventDefault();
     openNativeOrPicker();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+    e.preventDefault();
+    if (state.docBytes) printDocument();
+    return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault();
